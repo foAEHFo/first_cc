@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0d1a;
+  --surface: #1a1a2e;
+  --surface-light: #252542;
+  --surface-hover: #2f2f50;
+  --border: #2a2a45;
+  --text: #e8e8f0;
+  --text-dim: #7878a0;
+  --text-muted: #555577;
+  --focus: #ff6b35;
+  --focus-glow: rgba(255,107,53,.25);
+  --break: #2dd4a0;
+  --break-glow: rgba(45,212,160,.2);
+  --warning: #f5a623;
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Rubik',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--focus);color:#fff}
+/* ─── Container ─── */
+.app{
+  width:460px;max-width:94vw;
+  background:var(--surface);
+  border-radius:var(--radius);
+  padding:36px 32px 28px;
+  position:relative;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+  border:1px solid var(--border);
+}
+/* ─── Header ─── */
+.mode-label{
+  font-size:13px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--text-dim);text-align:center;margin-bottom:4px;
+  transition:color .4s;
+}
+.mode-label.is-focus{color:var(--focus)}
+.mode-label.is-break{color:var(--break)}
+/* ─── Timer ─── */
+.timer{
+  font-family:'JetBrains Mono',monospace;
+  font-size:92px;font-weight:700;line-height:1;
+  text-align:center;padding:12px 0 8px;
+  letter-spacing:-2px;
+  transition:color .4s;
+}
+.timer.is-focus{color:var(--focus)}
+.timer.is-break{color:var(--break)}
+/* ─── Progress ─── */
+.progress-track{
+  width:100%;height:5px;
+  background:var(--surface-light);border-radius:3px;
+  overflow:hidden;margin:8px 0 18px;
+}
+.progress-bar{
+  height:100%;width:0%;
+  border-radius:3px;transition:width .35s linear;
+}
+.progress-bar.is-focus{background:var(--focus)}
+.progress-bar.is-break{background:var(--break)}
+/* ─── Status ─── */
+.status{
+  text-align:center;font-size:14px;color:var(--text-dim);margin-bottom:24px;
+  min-height:22px;transition:color .4s;
+}
+/* ─── Buttons ─── */
+.actions{display:flex;gap:10px;justify-content:center;margin-bottom:28px}
+.btn{
+  font-family:'Rubik',sans-serif;
+  font-size:15px;font-weight:600;
+  padding:12px 28px;border:none;border-radius:var(--radius-sm);
+  cursor:pointer;transition:all .2s;
+  background:var(--surface-light);color:var(--text);
+  min-width:90px;
+}
+.btn:hover{background:var(--surface-hover)}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:var(--focus);color:#fff}
+.btn-primary:hover{background:#e55a2b;box-shadow:0 0 24px var(--focus-glow)}
+.btn-primary.is-break-btn{background:var(--break)}
+.btn-primary.is-break-btn:hover{background:#26b88c;box-shadow:0 0 24px var(--break-glow)}
+.btn-danger{background:#e94560;color:#fff}
+.btn-danger:hover{background:#cc3e56}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn-sm{padding:8px 16px;font-size:13px;min-width:auto}
+/* ─── Session Info ─── */
+.session-info{
+  text-align:center;font-size:13px;color:var(--text-dim);
+  margin-bottom:6px;
+}
+.session-info strong{color:var(--text)}
+/* ─── Divider ─── */
+.divider{height:1px;background:var(--border);margin:18px 0}
+/* ─── Settings ─── */
+.settings-toggle{
+  display:flex;gap:8px;justify-content:center;margin-bottom:14px;
+}
+.settings-toggle .btn{min-width:auto;padding:8px 20px}
+.settings-panel{
+  max-height:0;overflow:hidden;transition:max-height .4s ease,opacity .3s ease,transform .3s;
+  opacity:0;transform:translateY(-8px);
+}
+.settings-panel.open{
+  max-height:420px;opacity:1;transform:translateY(0);
+}
+.setting-row{
+  display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;
+}
+.setting-group{
+  flex:1;min-width:80px;
+}
+.setting-group label{
+  display:block;font-size:12px;color:var(--text-dim);margin-bottom:4px;font-weight:500;
+}
+.setting-group input{
+  width:100%;padding:10px 12px;
+  background:var(--surface-light);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-size:16px;font-weight:600;
+  font-family:'JetBrains Mono',monospace;
+  text-align:center;outline:none;transition:border-color .2s;
+}
+.setting-group input:focus{border-color:var(--focus)}
+.setting-group input[type=number]::-webkit-inner-spin-button{opacity:1}
+.setting-checkboxes{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px}
+.setting-checkboxes label{
+  font-size:13px;color:var(--text-dim);cursor:pointer;
+  display:flex;align-items:center;gap:6px;
+}
+.setting-checkboxes input[type=checkbox]{
+  appearance:none;width:16px;height:16px;border-radius:4px;
+  background:var(--surface-light);border:1px solid var(--border);
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:.15s;flex-shrink:0;
+}
+.setting-checkboxes input[type=checkbox]:checked{
+  background:var(--focus);border-color:var(--focus);
+}
+.setting-checkboxes input[type=checkbox]:checked::after{
+  content:'✓';color:#fff;font-size:12px;font-weight:700;line-height:1;
+}
+.setting-actions{display:flex;gap:8px;flex-wrap:wrap}
+.setting-actions .btn{font-size:13px;padding:8px 18px;min-width:auto}
+/* ─── Stats Modal ─── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.65);
+  display:flex;align-items:center;justify-content:center;
+  z-index:100;opacity:0;pointer-events:none;transition:opacity .3s;
+  backdrop-filter:blur(4px);
+}
+.modal-overlay.open{opacity:1;pointer-events:auto}
+.modal{
+  background:var(--surface);border-radius:var(--radius);
+  width:420px;max-width:92vw;max-height:85vh;overflow-y:auto;
+  padding:28px 28px 20px;
+  border:1px solid var(--border);
+  box-shadow:0 20px 60px rgba(0,0,0,.6);
+  transform:scale(.92) translateY(12px);transition:transform .3s;
+}
+.modal-overlay.open .modal{transform:scale(1) translateY(0)}
+.modal h2{font-size:20px;text-align:center;margin-bottom:18px}
+.stat-card{
+  background:var(--surface-light);border-radius:var(--radius-sm);
+  padding:14px 18px;margin-bottom:8px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.stat-card span:first-child{font-size:14px;color:var(--text-dim)}
+.stat-card span:last-child{font-size:16px;font-weight:700}
+.history-title{font-size:15px;font-weight:600;margin:14px 0 8px}
+.history-row{
+  display:flex;justify-content:space-between;
+  padding:6px 14px;border-radius:6px;
+  font-size:13px;color:var(--text-dim);
+  transition:background .15s;
+}
+.history-row:hover{background:var(--surface-light)}
+.history-row .count{color:var(--break);font-weight:600}
+.no-history{text-align:center;color:var(--text-muted);font-size:14px;padding:16px 0}
+.modal-close{
+  display:block;margin:18px auto 0;
+  font-family:'Rubik',sans-serif;font-size:14px;font-weight:600;
+  padding:10px 32px;border:none;border-radius:var(--radius-sm);
+  background:var(--surface-light);color:var(--text-dim);
+  cursor:pointer;transition:all .2s;
+}
+.modal-close:hover{background:var(--surface-hover);color:var(--text)}
+/* ─── Animations ─── */
+@keyframes pulse{
+  0%,100%{opacity:1}
+  50%{opacity:.5}
+}
+.pulse{animation:pulse .8s ease-in-out infinite}
+@keyframes countPop{
+  0%{transform:scale(1)}
+  50%{transform:scale(1.08)}
+  100%{transform:scale(1)}
+}
+.count-pop{animation:countPop .2s ease-out}
+/* ─── Responsive ─── */
+@media(max-width:480px){
+  .app{padding:24px 18px}
+  .timer{font-size:68px}
+  .actions{gap:6px}
+  .btn{font-size:14px;padding:10px 18px;min-width:70px}
+  .setting-row{gap:6px}
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- Mode -->
+  <div class="mode-label" id="modeLabel">准备专注</div>
+
+  <!-- Timer -->
+  <div class="timer" id="timerDisplay">25:00</div>
+
+  <!-- Progress -->
+  <div class="progress-track">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <!-- Status -->
+  <div class="status" id="statusText">点击下方按钮开始</div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="btn btn-primary" id="mainBtn" data-action="start">开始</button>
+    <button class="btn" id="resetBtn" disabled>重置</button>
+    <button class="btn btn-danger" id="skipBtn" disabled>跳过</button>
+  </div>
+
+  <!-- Session Info -->
+  <div class="session-info" id="sessionInfo"></div>
+
+  <div class="divider"></div>
+
+  <!-- Settings Toggle -->
+  <div class="settings-toggle">
+    <button class="btn btn-sm" id="toggleSettings">⚙️ 设置</button>
+    <button class="btn btn-sm" id="showStatsBtn">📊 统计</button>
+  </div>
+
+  <!-- Settings Panel -->
+  <div class="settings-panel" id="settingsPanel">
+    <div class="setting-row">
+      <div class="setting-group">
+        <label>专注 (分钟)</label>
+        <input type="number" id="sFocus" value="25" min="1" max="180">
+      </div>
+      <div class="setting-group">
+        <label>短休 (分钟)</label>
+        <input type="number" id="sShortBreak" value="5" min="1" max="60">
+      </div>
+      <div class="setting-group">
+        <label>长休 (分钟)</label>
+        <input type="number" id="sLongBreak" value="15" min="1" max="120">
+      </div>
+      <div class="setting-group">
+        <label>每组番茄</label>
+        <input type="number" id="sPerGroup" value="4" min="1" max="20">
+      </div>
+    </div>
+
+    <div class="setting-checkboxes">
+      <label><input type="checkbox" id="cAutoBreak"> 自动开始休息</label>
+      <label><input type="checkbox" id="cAutoFocus"> 自动开始专注</label>
+      <label><input type="checkbox" id="cSound" checked> 声音提醒</label>
+      <label><input type="checkbox" id="cNotif" checked> 桌面通知</label>
+    </div>
+
+    <div class="setting-actions">
+      <button class="btn btn-sm btn-primary" id="applySettings">应用</button>
+      <button class="btn btn-sm" id="resetSettings">恢复默认</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stats Modal -->
+<div class="modal-overlay" id="statsOverlay">
+  <div class="modal">
+    <h2>📊 专注统计</h2>
+    <div id="statsContent"></div>
+    <button class="modal-close" id="closeStats">关闭</button>
+  </div>
+</div>
+
+<script>
+// ─── Sound ───
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+function ensureAudio(){
+  if(!audioCtx) audioCtx = new AudioCtx();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playBeep(freq, duration, startTime){
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, startTime);
+  gain.gain.setValueAtTime(.35, startTime);
+  gain.gain.exponentialRampToValueAtTime(.01, startTime + duration);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(startTime); osc.stop(startTime + duration);
+}
+function playSound(){
+  ensureAudio();
+  const t = audioCtx.currentTime;
+  playBeep(880, .25, t);
+  playBeep(660, .25, t + .28);
+  playBeep(880, .5, t + .56);
+}
+
+// ─── Notification ───
+function sendNotif(title, msg){
+  if(!('Notification' in window)) return;
+  if(Notification.permission === 'granted') new Notification(title, {body:msg});
+  else if(Notification.permission !== 'denied') Notification.requestPermission();
+}
+
+// ─── Config ───
+const STORAGE_KEY = 'pomodoro_config';
+const STATS_KEY = 'pomodoro_stats';
+const DEFAULTS = {
+  focusMinutes:25, shortBreakMinutes:5, longBreakMinutes:15,
+  sessionsPerGroup:4, autoBreak:false, autoFocus:false, sound:true, notif:true,
+};
+function loadJSON(key, def){
+  try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; }
+  catch{ return def; }
+}
+function saveJSON(key, data){ localStorage.setItem(key, JSON.stringify(data)); }
+
+let config = loadJSON(STORAGE_KEY, DEFAULTS);
+let stats = loadJSON(STATS_KEY, {
+  totalSessions:0, totalMinutes:0, todayMinutes:0, todaySessions:0,
+  streak:0, lastDate:null, history:{},
+});
+
+// ─── State ───
+const MODE_FOCUS = 'focus';
+const MODE_SHORT = 'short_break';
+const MODE_LONG = 'long_break';
+
+let mode = MODE_FOCUS;
+let state = 'idle'; // idle | running | paused
+let remaining = config.focusMinutes * 60;
+let cycleCount = 0;
+let todayCount = 0;
+let timerId = null;
+let tickTimeout = null;
+
+function getDuration(){
+  const key = mode === MODE_FOCUS ? 'focusMinutes'
+             : mode === MODE_SHORT ? 'shortBreakMinutes'
+             : 'longBreakMinutes';
+  return config[key] * 60;
+}
+
+function modeName(m){ return {focus:'专注',short_break:'短休息',long_break:'长休息'}[m]; }
+function modeEmoji(m){ return {focus:'🎯',short_break:'☕',long_break:'🌿'}[m]; }
+
+// ─── DOM refs ───
+const $ = s => document.querySelector(s);
+const modeLabel = $('#modeLabel');
+const timerDisplay = $('#timerDisplay');
+const progressBar = $('#progressBar');
+const statusText = $('#statusText');
+const mainBtn = $('#mainBtn');
+const resetBtn = $('#resetBtn');
+const skipBtn = $('#skipBtn');
+const sessionInfo = $('#sessionInfo');
+const settingsPanel = $('#settingsPanel');
+const statsOverlay = $('#statsOverlay');
+
+// ─── Display ───
+function fmtTime(s){
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+function isFocus(){ return mode === MODE_FOCUS; }
+function focusClass(){ return isFocus() ? 'is-focus' : 'is-break'; }
+
+function updateDisplay(){
+  timerDisplay.textContent = fmtTime(remaining);
+  timerDisplay.className = 'timer ' + focusClass();
+
+  const total = getDuration();
+  const pct = total > 0 ? Math.min((1 - remaining/total) * 100, 100) : 0;
+  progressBar.style.width = pct + '%';
+  progressBar.className = 'progress-bar ' + focusClass();
+
+  const grp = config.sessionsPerGroup;
+  const label = modeName(mode);
+  const emoji = modeEmoji(mode);
+  if(mode === MODE_FOCUS){
+    modeLabel.textContent = `${emoji} ${label}  #${cycleCount+1}/${grp}`;
+  } else {
+    modeLabel.textContent = `${emoji} ${label}`;
+  }
+  modeLabel.className = 'mode-label ' + focusClass();
+
+  const statusMap = {
+    idle:`准备${label}`,
+    running:`正在进行${label}...`,
+    paused:`${label} 已暂停`,
+  };
+  statusText.textContent = statusMap[state] || '';
+  statusText.className = 'status ' + (state==='running'?'pulse':'');
+}
+
+function updateStatsDisplay(){
+  const grp = config.sessionsPerGroup;
+  sessionInfo.textContent = `本轮 ${cycleCount}/${grp} 个 · 今日 ${todayCount} 个`;
+  if(stats.streak > 0){
+    sessionInfo.textContent += ` · 连续 ${stats.streak} 天`;
+  }
+}
+
+// ─── Timer Logic ───
+function startTimer(){
+  if(state === 'idle') remaining = getDuration();
+  state = 'running';
+  mainBtn.textContent = '暂停';
+  mainBtn.className = 'btn ' + (isFocus() ? 'btn-primary' : 'btn-primary is-break-btn');
+  resetBtn.disabled = true;
+  skipBtn.disabled = false;
+  tick();
+  updateDisplay();
+}
+
+function pauseTimer(){
+  if(timerId){ clearTimeout(timerId); timerId = null; }
+  state = 'paused';
+  mainBtn.textContent = '继续';
+  mainBtn.className = 'btn btn-primary';
+  resetBtn.disabled = false;
+  updateDisplay();
+}
+
+function resetTimer(){
+  if(timerId){ clearTimeout(timerId); timerId = null; }
+  state = 'idle';
+  remaining = getDuration();
+  mainBtn.textContent = '开始';
+  mainBtn.className = 'btn btn-primary';
+  resetBtn.disabled = true;
+  skipBtn.disabled = true;
+  statusText.className = 'status';
+  updateDisplay();
+  updateStatsDisplay();
+}
+
+function tick(){
+  if(state !== 'running') return;
+  remaining--;
+  updateDisplay();
+
+  if(remaining <= 0){
+    finishSession();
+  } else {
+    timerId = setTimeout(tick, 1000);
+  }
+}
+
+function finishSession(){
+  state = 'idle';
+  mainBtn.textContent = '开始';
+  mainBtn.className = 'btn btn-primary';
+  skipBtn.disabled = true;
+  resetBtn.disabled = false;
+  statusText.className = 'status';
+
+  const wasFocus = mode === MODE_FOCUS;
+
+  if(wasFocus){
+    cycleCount++;
+    todayCount++;
+    saveFocusSession();
+    updateStatsDisplay();
+  }
+
+  // Play sound
+  const sn = config.sound;
+  if(sn !== false) playSound();
+  const nt = config.notif;
+  if(nt !== false){
+    if(wasFocus) sendNotif('番茄钟', '🎉 专注完成！该休息一下了');
+    else sendNotif('番茄钟', '☕ 休息结束，开始新的一轮吧！');
+  }
+
+  switchMode(wasFocus);
+  updateDisplay();
+
+  // Auto start
+  if(wasFocus && config.autoBreak) startTimer();
+  else if(!wasFocus && config.autoFocus) startTimer();
+}
+
+function switchMode(wasFocus){
+  if(wasFocus){
+    if(cycleCount >= config.sessionsPerGroup){
+      mode = MODE_LONG;
+      cycleCount = 0;
+    } else {
+      mode = MODE_SHORT;
+    }
+  } else {
+    mode = MODE_FOCUS;
+  }
+  remaining = getDuration();
+}
+
+function skipSession(){
+  if(confirm('确定跳过当前阶段吗？')) finishSession();
+}
+
+function toggleMain(){
+  if(state === 'idle' || state === 'paused') startTimer();
+  else if(state === 'running') pauseTimer();
+}
+
+// ─── Stats Persistence ───
+function saveFocusSession(){
+  const today = new Date().toISOString().slice(0,10);
+  const mins = config.focusMinutes;
+
+  stats.totalSessions = (stats.totalSessions||0) + 1;
+  stats.totalMinutes = (stats.totalMinutes||0) + mins;
+
+  if(stats.lastDate === today){
+    stats.todaySessions = (stats.todaySessions||0) + 1;
+    stats.todayMinutes = (stats.todayMinutes||0) + mins;
+  } else {
+    stats.todaySessions = 1;
+    stats.todayMinutes = mins;
+  }
+
+  if(stats.lastDate === today){
+    // same day, streak unchanged
+  } else if(stats.lastDate === yesterdayStr()){
+    stats.streak = (stats.streak||0) + 1;
+  } else {
+    stats.streak = 1;
+  }
+  stats.lastDate = today;
+
+  if(!stats.history) stats.history = {};
+  if(!stats.history[today]) stats.history[today] = {sessions:0,minutes:0};
+  stats.history[today].sessions = stats.todaySessions;
+  stats.history[today].minutes = stats.todayMinutes;
+
+  saveJSON(STATS_KEY, stats);
+}
+
+function yesterdayStr(){
+  const d = new Date(); d.setDate(d.getDate()-1);
+  return d.toISOString().slice(0,10);
+}
+
+// ─── Stats Modal ───
+function showStats(){
+  const el = $('#statsContent');
+  const s = stats;
+  el.innerHTML = `
+    <div class="stat-card"><span>累计专注次数</span><span>${s.totalSessions||0}</span></div>
+    <div class="stat-card"><span>累计专注时间</span><span>${s.totalMinutes||0} 分钟</span></div>
+    <div class="stat-card"><span>今日专注</span><span>${s.todaySessions||0} 次 / ${s.todayMinutes||0} 分钟</span></div>
+    <div class="stat-card"><span>连续天数</span><span>${s.streak||0} 天 🔥</span></div>
+    <div class="history-title">最近记录</div>
+  `;
+  const recent = Object.entries(s.history||{}).sort().reverse().slice(0,7);
+  if(recent.length === 0){
+    el.innerHTML += '<div class="no-history">还没有记录，开始你的第一个番茄吧！</div>';
+  } else {
+    for(const [day, data] of recent){
+      el.innerHTML += `<div class="history-row"><span>${day}</span><span class="count">${data.sessions} 次 · ${data.minutes} 分钟</span></div>`;
+    }
+  }
+  statsOverlay.classList.add('open');
+}
+
+// ─── Settings ───
+function applySettings(){
+  if(state === 'running'){ alert('请先暂停或重置计时器再修改设置'); return; }
+  config.focusMinutes = Math.max(1, +$('#sFocus').value || 25);
+  config.shortBreakMinutes = Math.max(1, +$('#sShortBreak').value || 5);
+  config.longBreakMinutes = Math.max(1, +$('#sLongBreak').value || 15);
+  config.sessionsPerGroup = Math.max(1, +$('#sPerGroup').value || 4);
+  config.autoBreak = $('#cAutoBreak').checked;
+  config.autoFocus = $('#cAutoFocus').checked;
+  config.sound = $('#cSound').checked;
+  config.notif = $('#cNotif').checked;
+  saveJSON(STORAGE_KEY, config);
+  remaining = getDuration();
+  updateDisplay();
+  updateStatsDisplay();
+}
+
+function resetSettings(){
+  config = {...DEFAULTS};
+  $('#sFocus').value = DEFAULTS.focusMinutes;
+  $('#sShortBreak').value = DEFAULTS.shortBreakMinutes;
+  $('#sLongBreak').value = DEFAULTS.longBreakMinutes;
+  $('#sPerGroup').value = DEFAULTS.sessionsPerGroup;
+  $('#cAutoBreak').checked = false;
+  $('#cAutoFocus').checked = false;
+  $('#cSound').checked = true;
+  $('#cNotif').checked = true;
+  saveJSON(STORAGE_KEY, config);
+  remaining = getDuration();
+  updateDisplay();
+}
+
+// ─── Load settings into inputs ───
+function loadSettingsUI(){
+  $('#sFocus').value = config.focusMinutes;
+  $('#sShortBreak').value = config.shortBreakMinutes;
+  $('#sLongBreak').value = config.longBreakMinutes;
+  $('#sPerGroup').value = config.sessionsPerGroup;
+  $('#cAutoBreak').checked = config.autoBreak;
+  $('#cAutoFocus').checked = config.autoFocus;
+  $('#cSound').checked = config.sound;
+  $('#cNotif').checked = config.notif;
+}
+
+// ─── Keyboard ───
+document.addEventListener('keydown', e => {
+  if(e.key === ' ' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA'){
+    e.preventDefault();
+    if(!statsOverlay.classList.contains('open')) toggleMain();
+  }
+  if(e.key === 'Escape'){
+    statsOverlay.classList.remove('open');
+  }
+});
+
+// ─── Events ───
+mainBtn.addEventListener('click', toggleMain);
+resetBtn.addEventListener('click', resetTimer);
+skipBtn.addEventListener('click', skipSession);
+$('#toggleSettings').addEventListener('click', () => settingsPanel.classList.toggle('open'));
+$('#showStatsBtn').addEventListener('click', showStats);
+$('#applySettings').addEventListener('click', applySettings);
+$('#resetSettings').addEventListener('click', resetSettings);
+$('#closeStats').addEventListener('click', () => statsOverlay.classList.remove('open'));
+statsOverlay.addEventListener('click', e => { if(e.target === statsOverlay) statsOverlay.classList.remove('open'); });
+
+// ─── Init ───
+function init(){
+  // Check if today stats need reset
+  const today = new Date().toISOString().slice(0,10);
+  if(stats.lastDate !== today){
+    stats.todaySessions = 0;
+    stats.todayMinutes = 0;
+  } else {
+    todayCount = stats.todaySessions || 0;
+  }
+  loadSettingsUI();
+  remaining = getDuration();
+  updateDisplay();
+  updateStatsDisplay();
+}
+init();
+</script>
+</body>
+</html>
